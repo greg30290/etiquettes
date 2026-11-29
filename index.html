@@ -556,7 +556,7 @@ details.card .in{display:grid;gap:12px;padding:0 14px 14px}
 <div class="zoom" id="zoom" hidden role="dialog" aria-label="Étiquette en grand"></div>
 <div class="toast" id="toast" role="status"></div>
 
-<script>const APP_VERSION="2026-11-29 16:06:33";</script>
+<script>const APP_VERSION="2026-11-29 16:09:36";</script>
 <script>
 //---------------------------------------------------------------------
 //
@@ -3859,7 +3859,7 @@ function show(v){
 function sub(){
   const n=[$("name1").value,$("name2").value].join(" ").trim();
   $("viewSub").textContent=view==="label"?((n||"Nouvelle étiquette")+($("net").value?" · "+$("net").value:""))
-    :view==="set"?"Imprimante, marque, sauvegarde":"Spicy Candy · étiquettes 100 × 50 mm";
+    :view==="set"?"Imprimante, marque, sauvegarde":"Spicy Candy · papier "+(($("paper")&&$("paper").value)||"102x51").replace("x"," × ")+" mm";
 }
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>show(b.dataset.v)));
 
