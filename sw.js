@@ -18,7 +18,7 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(req)
+    fetch(req, { cache: "no-cache" }) // toujours vérifier auprès du serveur (sinon copie gardée jusqu'à 10 min)
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();
