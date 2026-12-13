@@ -556,7 +556,7 @@ details.card .in{display:grid;gap:12px;padding:0 14px 14px}
 <div class="zoom" id="zoom" hidden role="dialog" aria-label="Étiquette en grand"></div>
 <div class="toast" id="toast" role="status"></div>
 
-<script>const APP_VERSION="2026-12-13 17:47:27";</script>
+<script>const APP_VERSION="2026-12-13 17:52:22";</script>
 <script>
 //---------------------------------------------------------------------
 //
@@ -3355,8 +3355,14 @@ function placeBlocks(m,hideStory,small){
 function fitEmblem(){
   const e=$("emblemEl"), n=$("nameEl"), pxmm=96/25.4;
   if(e.style.display==="none"||!$("label").offsetWidth||!e.querySelector("svg"))return;
+  const sv=e.querySelector("svg");
+  sv.style.height="0px"; sv.style.width="0px";       // on mesure la place libre sans le dessin
   let mm=parseFloat(n.style.fontSize)||5.4;
   while(mm>3.8&&e.clientHeight<10*pxmm){mm-=0.2;n.style.fontSize=mm.toFixed(1)+"mm"}
+  // taille posée en dur : Safari (iPhone) ne sait pas calculer « height:100% » ici et le dessin disparaissait
+  const h=Math.max(0,Math.min(e.clientHeight-1.2*pxmm,11.5*pxmm)), vb=sv.viewBox&&sv.viewBox.baseVal;
+  const ratio=vb&&vb.height?vb.width/vb.height:1;
+  sv.style.height=h.toFixed(2)+"px"; sv.style.width=(h*ratio).toFixed(2)+"px"; sv.style.maxHeight="none";
 }
 function autoLayout(){
   const cols=[...document.querySelectorAll("#label .col")];
