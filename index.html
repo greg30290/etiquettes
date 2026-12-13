@@ -566,7 +566,7 @@ details.card .in{display:grid;gap:12px;padding:0 14px 14px}
 <div class="zoom" id="zoom" hidden role="dialog" aria-label="Étiquette en grand"></div>
 <div class="toast" id="toast" role="status"></div>
 
-<script>const APP_VERSION="2026-12-13 18:14:19";</script>
+<script>const APP_VERSION="2026-12-13 18:20:35";</script>
 <script>
 //---------------------------------------------------------------------
 //
@@ -4235,8 +4235,10 @@ const NOT_SPICE=/moulin|poivrier|coffret|carte cadeau|emballage|box /i;
 const txt1=s=>String(s||"").replace(/\s+/g," ").trim();
 function parseDesc(h){
   const doc=new DOMParser().parseFromString(h||"","text/html");
-  let lines=[...doc.body.querySelectorAll("p,li")].map(e=>txt1(e.textContent)).filter(Boolean);
-  if(!lines.length)lines=(doc.body.innerText||doc.body.textContent||"").split(/\n+/).map(txt1).filter(Boolean);
+  // les fiches vanille écrivent « - DDM : 12/2027 » et « - N° Lot : … » : on retire le tiret de liste
+  const clean=s=>txt1(s).replace(/^[-–—•·*]\s*/,"");
+  let lines=[...doc.body.querySelectorAll("p,li")].map(e=>clean(e.textContent)).filter(Boolean);
+  if(!lines.length)lines=(doc.body.innerText||doc.body.textContent||"").split(/\n+/).map(clean).filter(Boolean);
   // une liste d'ingrédients peut continuer sur la ligne suivante quand elle finit par une virgule
   const get=re=>{for(let i=0;i<lines.length;i++){const m=lines[i].match(re);if(m){let v=txt1(m[1]);
     while(/,$/.test(v)&&lines[i+1]&&!/^[^:]{2,40}\s:/.test(lines[i+1]))v+=" "+lines[++i];return txt1(v)}}return ""};
