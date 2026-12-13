@@ -76,6 +76,10 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-vis
 label{display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--fg)}
 label small{color:var(--muted);font-weight:400}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ddmPick{display:grid;gap:6px;margin-bottom:10px}
+.ddmLbl{font-size:14px;font-weight:600}
+.ddmLbl small{font-weight:400;opacity:.7}
+.row3{display:grid;grid-template-columns:1fr 1.5fr 1.1fr;gap:8px}
 .inline{display:flex;gap:8px;align-items:center}
 .inline input{flex:1;min-width:0}
 .hint{font-size:13px;color:var(--muted);margin:0}
@@ -324,12 +328,18 @@ details.card .in{display:grid;gap:12px;padding:0 14px 14px}
       <div class="fmts" id="fmtChips"></div>
       <select id="fmt" hidden></select>
     </div>
-    <div class="row">
-      <label>DDM — fin<input type="text" id="ddm" placeholder="11/2028" inputmode="numeric"></label>
-      <label>N° de lot
-        <span class="inline"><input type="text" id="lot"><button class="small" id="lotToday" type="button" title="Lot du jour">Auj.</button></span>
-      </label>
+    <div class="ddmPick">
+      <span class="ddmLbl">DDM <small>(jour facultatif)</small></span>
+      <div class="row3">
+        <select id="ddmD" aria-label="Jour"></select>
+        <select id="ddmM" aria-label="Mois"></select>
+        <select id="ddmY" aria-label="Année"></select>
+      </div>
+      <input type="hidden" id="ddm">
     </div>
+    <label>N° de lot
+      <span class="inline"><input type="text" id="lot"><button class="small" id="lotToday" type="button" title="Lot du jour">Auj.</button></span>
+    </label>
     <button class="primary" type="button" id="print">Imprimer l'étiquette</button>
     <button type="button" class="saveBtn" id="saveEdits" hidden>Enregistrer les modifications</button>
     <p class="hint" id="saveHint" hidden></p>
@@ -556,7 +566,7 @@ details.card .in{display:grid;gap:12px;padding:0 14px 14px}
 <div class="zoom" id="zoom" hidden role="dialog" aria-label="Étiquette en grand"></div>
 <div class="toast" id="toast" role="status"></div>
 
-<script>const APP_VERSION="2026-12-13 17:52:22";</script>
+<script>const APP_VERSION="2026-12-13 18:14:19";</script>
 <script>
 //---------------------------------------------------------------------
 //
@@ -2927,7 +2937,10 @@ function loadProduct(i,fmt){
   if(ed&&ed.f)Object.keys(ed.f).forEach(k=>{
     if((k==="ddm"||k==="lot")&&d[k]&&ed.from&&ed.from[k]!==d[k])return;
     d[k]=ed.f[k]});
-  fill(d); addUI();
+  // DDM / lot encore vides (ex. vanilles, absentes de la boutique) : on reprend ceux de la dernière étiquette imprimée
+  if(!d.ddm||!d.lot){const last=store.get("sc-label-log-v1",[]).find(e=>e.ref===p.ref&&(e.ddm||e.lot));
+    if(last){if(!d.ddm&&last.ddm)d.ddm=last.ddm;if(!d.lot&&last.lot)d.lot=last.lot}}
+  fill(d); addUI(); window.onDdm&&window.onDdm();
 }
 $("q").addEventListener("input",listProducts);
 $("q").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key==="ArrowDown"){const o=$("prod").querySelector("option");if(o){e.preventDefault();$("prod").value=o.value;$("prod").focus();loadProduct(+o.value)}}});
@@ -3397,6 +3410,7 @@ function render(){
   document.querySelector("#allergP [data-f]").innerHTML=mark(d.allerg);
   document.querySelector(".latin").hidden=!d.latin.trim();
   $("ddmP").hidden=!!d.noddm&&!d.ddm.trim();
+  $("ddmP").querySelector(".k").textContent=/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(d.ddm.trim())?"À consommer de préférence avant le\u00a0:":"À consommer de préférence avant fin\u00a0:";
   $("bioP").hidden=!bio;
   $("bioEl").textContent=[$("bioCode").value||"FR-BIO-XX",$("bioAgri").value].filter(Boolean).join(" · ");
   $("qrWrap").hidden=d.emblem!=="qr";
@@ -3941,7 +3955,38 @@ window.onRender=function(){
   if(allOk){const d=document.createElement("div");d.className="allok";d.textContent="✓ Étiquette conforme : mentions obligatoires présentes et lisibles.";c.prepend(d)}
   $("mineInfo2").textContent=$("mineInfo").textContent;
   if(typeof saveUI==="function")saveUI();
+  ddmFromField();
 };
+
+/* ---------- DDM par menus déroulants (jour facultatif, mois, année) ---------- */
+// le clavier numérique de l'iPhone n'a pas de « / » : on choisit dans des listes.
+const MOIS=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+const p2=n=>String(n).padStart(2,"0");
+function ddmOptions(keepYear){
+  const y0=new Date().getFullYear(), ys=[];
+  for(let y=y0;y<=y0+8;y++)ys.push(y);
+  if(keepYear&&!ys.includes(+keepYear))ys.unshift(+keepYear);
+  $("ddmD").innerHTML='<option value="">Jour —</option>'+Array.from({length:31},(_,i)=>'<option value="'+p2(i+1)+'">'+(i+1)+'</option>').join("");
+  $("ddmM").innerHTML='<option value="">Mois —</option>'+MOIS.map((m,i)=>'<option value="'+p2(i+1)+'">'+p2(i+1)+' · '+m+'</option>').join("");
+  $("ddmY").innerHTML='<option value="">Année —</option>'+ys.map(y=>'<option>'+y+'</option>').join("");
+}
+function ddmCompose(){
+  const d=$("ddmD").value, m=$("ddmM").value, y=$("ddmY").value;
+  return m&&y?(d?d+"/":"")+m+"/"+y:"";
+}
+function ddmFromField(){
+  const v=$("ddm").value.trim();
+  if(v===ddmCompose())return;
+  const m=v.match(/^(?:(\d{1,2})[\/.\-])?(\d{1,2})[\/.\-](\d{4})$/);
+  ddmOptions(m&&m[3]);
+  if(m){$("ddmD").value=m[1]?p2(m[1]):"";$("ddmM").value=p2(m[2]);$("ddmY").value=m[3]}
+}
+["ddmD","ddmM","ddmY"].forEach(id=>$(id).addEventListener("change",()=>{
+  const v=ddmCompose();
+  if(!v&&($("ddmM").value||$("ddmY").value))return;   // on attend le mois ET l'année
+  $("ddm").value=v; $("ddm").dispatchEvent(new Event("input",{bubbles:true}));
+}));
+ddmOptions(); window.onDdm=ddmFromField;
 
 /* ---------- nouveau produit ---------- */
 $("newBtn").addEventListener("click",()=>{
